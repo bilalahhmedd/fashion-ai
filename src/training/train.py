@@ -1,7 +1,13 @@
 import time
 import torch
 
-def train_one_epoch(model,train_loader,optimizer,criterion,device):
+from src.utils.checkpoint import (
+    save_checkpoint,
+    load_checkpoint
+)
+
+
+def train_one_epoch(model, train_loader, optimizer, criterion, device):
 
     model.train()
     model.backbone.eval()
@@ -10,7 +16,9 @@ def train_one_epoch(model,train_loader,optimizer,criterion,device):
     total_samples = 0
 
     for batch in train_loader:
+
         images = batch["image"].to(device)
+
         labels = {
             task: batch[task].to(device)
             for task in criterion
@@ -22,6 +30,7 @@ def train_one_epoch(model,train_loader,optimizer,criterion,device):
             task: criterion[task](outputs[task], labels[task])
             for task in criterion
         }
+
         total_loss = sum(losses.values())
 
         optimizer.zero_grad()
@@ -29,6 +38,7 @@ def train_one_epoch(model,train_loader,optimizer,criterion,device):
         optimizer.step()
 
         batch_size = images.size(0)
+
         running_loss += total_loss.item() * batch_size
         total_samples += batch_size
 
@@ -36,48 +46,135 @@ def train_one_epoch(model,train_loader,optimizer,criterion,device):
 
 
 def train_model(
-        model,
-        train_loader,
-        val_loader,
-        optimizer,
-        criterion,
-        device,
-        epochs=2,
-        checkpoint_path = "checkpoints/best_model.pth"
-    ):
+    model,
+    train_loader,
+    val_loader,
+    optimizer,
+    criterion,
+    device,
+    epochs=2,
+    checkpoint_dir="checkpoints",
+    best_checkpoint_name="best_model.pth",
+    latest_checkpoint_name="latest_model.pth",
+    resume_from=None,
+    scheduler=None,
+    config=None
+):
 
+    best_checkpoint_path = (
+        f"{checkpoint_dir}/{best_checkpoint_name}"
+    )
+
+    latest_checkpoint_path = (
+        f"{checkpoint_dir}/{latest_checkpoint_name}"
+    )
+
+    start_epoch = 0
     best_val_loss = float("inf")
-    for epoch in range(epochs):
+    global_step = 0
+
+    # Resume training if a checkpoint is provided
+    if resume_from is not None:
+
+        state = load_checkpoint(
+            resume_from,
+            model,
+            optimizer,
+            device,
+            scheduler
+        )
+        global_step = state["global_step"]
+        start_epoch = state["epoch"]
+        best_val_loss = state["best_val_loss"]
+
+        print(f"Resuming from epoch {start_epoch + 1}")
+        print(f"Previous best validation loss: {best_val_loss:.4f}")
+
+    for epoch in range(start_epoch, epochs):
+
         start_time = time.time()
 
         train_loss = train_one_epoch(
-            model, train_loader, optimizer, criterion, device
+            model,
+            train_loader,
+            optimizer,
+            criterion,
+            device
+        )
+        global_step += len(train_loader)
+        val_results = validate(
+            model,
+            val_loader,
+            criterion,
+            device
         )
 
-        val_results = validate(model, val_loader, criterion, device)
-        val_loss = sum(metrics["loss"] for metrics in val_results.values())
+        val_loss = sum(
+            metrics["loss"]
+            for metrics in val_results.values()
+        )
+
+        # Update scheduler
+        if scheduler is not None:
+            if isinstance(
+                scheduler,
+                torch.optim.lr_scheduler.ReduceLROnPlateau
+            ):
+                scheduler.step(val_loss)
+            else:
+                scheduler.step()
 
         elapsed_time = time.time() - start_time
 
+        print(f"\nEpoch {epoch + 1}/{epochs}")
+        print(f"Training Loss: {train_loss:.4f}")
+        print(f"Validation Loss: {val_loss:.4f}")
+
         for task, metrics in val_results.items():
+
             print(
                 f"{task}: "
                 f"Loss={metrics['loss']:.4f}, "
                 f"Accuracy={metrics['accuracy']:.4f}"
             )
-            print(f"Time: {elapsed_time:.2f}s")
 
+        print(f"Time: {elapsed_time:.2f}s")
+
+        # Save best checkpoint only when validation improves
         if val_loss < best_val_loss:
+
             best_val_loss = val_loss
-            torch.save({
-                "epoch": epoch+1,
-                "model_state_dict": model.state_dict(),
-                "optimizer_state_dict": optimizer.state_dict(),
-                "val_loss": val_loss
-            }, 
-                       
-                       checkpoint_path)
-            print(f"Saved best model with validation loss: {best_val_loss:.4f}")
+
+            save_checkpoint(
+                best_checkpoint_path,
+                model,
+                optimizer,
+                epoch + 1,
+                best_val_loss,
+                config or {},
+                scheduler,
+                global_step=global_step
+            )
+
+            print(
+                f"Saved best checkpoint. "
+                f"Validation loss: {best_val_loss:.4f}"
+            )
+
+        # Save latest checkpoint after every completed epoch
+        save_checkpoint(
+            latest_checkpoint_path,
+            model,
+            optimizer,
+            epoch + 1,
+            best_val_loss,
+            config or {},
+            scheduler,
+            global_step=global_step
+        )
+
+        print("Latest checkpoint saved.")
+
 
 def validate(model, val_loader, criterion, device):
 
@@ -123,6 +220,9 @@ def validate(model, val_loader, criterion, device):
                 correct[task] += (
                     predictions == labels[task]
                 ).sum().item()
+
+    if total_samples == 0:
+        raise ValueError("Validation DataLoader is empty.")
 
     results = {}
 
