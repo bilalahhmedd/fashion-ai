@@ -1,6 +1,7 @@
 from torch.utils.data import DataLoader
+
 from src.datasets.fashion_dataset import FashionDataset
-from src.datasets.transforms import train_transform, eval_transform
+from src.datasets.transforms import build_transforms
 
 
 def create_dataloaders(
@@ -9,20 +10,34 @@ def create_dataloaders(
     test_csv,
     image_root,
     label_maps,
+    image_size=224,
     batch_size=32,
     num_workers=2
 ):
 
+    train_transform, eval_transform = build_transforms(
+        image_size=image_size
+    )
+
     train_dataset = FashionDataset(
-        train_csv, image_root, label_maps, train_transform
+        train_csv,
+        image_root,
+        label_maps,
+        train_transform
     )
 
     val_dataset = FashionDataset(
-        val_csv, image_root, label_maps, eval_transform
+        val_csv,
+        image_root,
+        label_maps,
+        eval_transform
     )
 
     test_dataset = FashionDataset(
-        test_csv, image_root, label_maps, eval_transform
+        test_csv,
+        image_root,
+        label_maps,
+        eval_transform
     )
 
     train_loader = DataLoader(

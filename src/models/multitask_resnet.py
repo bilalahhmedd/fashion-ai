@@ -10,12 +10,11 @@ class MultiTaskResNet(nn.Module):
         num_article_types=54,
         num_colours=35,
         num_genders=5,
-        pretrained=True
+        pretrained=True,
+        freeze_backbone=True
     ):
-
         super().__init__()
 
-        # Load pretrained ResNet-50
         weights = (
             models.ResNet50_Weights.DEFAULT
             if pretrained else None
@@ -23,39 +22,27 @@ class MultiTaskResNet(nn.Module):
 
         backbone = models.resnet50(weights=weights)
 
-        # Remove original ImageNet classification layer
         self.backbone = nn.Sequential(
             *list(backbone.children())[:-1]
         )
-        # Freeze pretrained backbone
-        for param in self.backbone.parameters():
-            param.requires_grad = False
 
-        # Shared feature representation: 2048 dimensions
-        self.article_head = nn.Linear(
-            2048, num_article_types
-        )
+        self.article_head = nn.Linear(2048, num_article_types)
+        self.colour_head = nn.Linear(2048, num_colours)
+        self.gender_head = nn.Linear(2048, num_genders)
 
-        self.colour_head = nn.Linear(
-            2048, num_colours
-        )
+        self.freeze_backbone = freeze_backbone
 
-        self.gender_head = nn.Linear(
-            2048, num_genders
-        )
+        if freeze_backbone:
+            for param in self.backbone.parameters():
+                param.requires_grad = False
 
     def forward(self, x):
 
         features = self.backbone(x)
-
         features = torch.flatten(features, 1)
 
-        article_logits = self.article_head(features)
-        colour_logits = self.colour_head(features)
-        gender_logits = self.gender_head(features)
-
         return {
-            "articleType": article_logits,
-            "baseColour": colour_logits,
-            "gender": gender_logits
+            "articleType": self.article_head(features),
+            "baseColour": self.colour_head(features),
+            "gender": self.gender_head(features)
         }
