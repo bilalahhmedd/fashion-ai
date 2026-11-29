@@ -12,7 +12,7 @@ def calculate_class_weights(csv_path, label_maps, beta=0.999):
             df[task]
             .map(mapping)
             .value_counts()
-            .reindex(range(len(mapping)),fail_value=0)
+            .reindex(range(len(mapping)),fill_value=0)
             .sort_index()
         )
         counts = torch.tensor(counts.values, dtype=torch.float32)
