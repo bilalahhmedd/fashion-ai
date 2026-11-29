@@ -71,6 +71,7 @@ def train_model(
 
     start_epoch = 0
     best_val_loss = float("inf")
+    global_step = 0
 
     # Resume training if a checkpoint is provided
     if resume_from is not None:
@@ -82,7 +83,7 @@ def train_model(
             device,
             scheduler
         )
-
+        global_step = state["global_step"]
         start_epoch = state["epoch"]
         best_val_loss = state["best_val_loss"]
 
@@ -100,7 +101,7 @@ def train_model(
             criterion,
             device
         )
-
+        global_step += len(train_loader)
         val_results = validate(
             model,
             val_loader,
@@ -151,7 +152,8 @@ def train_model(
                 epoch + 1,
                 best_val_loss,
                 config or {},
-                scheduler
+                scheduler,
+                global_step=global_step
             )
 
             print(
@@ -167,7 +169,8 @@ def train_model(
             epoch + 1,
             best_val_loss,
             config or {},
-            scheduler
+            scheduler,
+            global_step=global_step
         )
 
         print("Latest checkpoint saved.")

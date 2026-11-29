@@ -44,6 +44,11 @@ def main():
         default=None,
         help="Checkpoint path for resuming training"
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Initialize components without starting training"
+    )
 
     args = parser.parse_args()
 
@@ -97,7 +102,8 @@ def main():
         label_maps=label_maps,
         image_size=data_config["image_size"],
         batch_size=data_config["batch_size"],
-        num_workers=data_config["num_workers"]
+        num_workers=data_config["num_workers"],
+        seed=config["project"]["seed"]
     )
 
     print(f"Training samples: {len(train_loader.dataset)}")
@@ -150,7 +156,11 @@ def main():
     # -----------------------------------------
 
     checkpoint_config = config["checkpoint"]
-
+    
+    if args.dry_run:
+        print("\nDry run successful. Training was not started.")
+        return
+    
     print("\nStarting training...")
 
     train_model(

@@ -25,6 +25,6 @@ training:
   loss: cross_entropy
 
 checkpoint:
-  directory: checkpoints
+  directory: experiments/full_data_baseline/checkpoints
   best_model: best_model.pth
   latest_model: latest_model.pth
