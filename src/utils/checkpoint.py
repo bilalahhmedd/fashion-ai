@@ -65,16 +65,23 @@ def load_checkpoint(
     if scheduler is not None and "scheduler_state_dict" in checkpoint:
         scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
 
+    # Restore Python, NumPy and CPU PyTorch RNG states
     random.setstate(checkpoint["python_random_state"])
     np.random.set_state(checkpoint["numpy_random_state"])
-    torch.set_rng_state(checkpoint["torch_random_state"])
 
+    torch.set_rng_state(
+        checkpoint["torch_random_state"].cpu()
+    )
+
+    # Restore CUDA RNG states
     if (
         device.type == "cuda"
         and torch.cuda.is_available()
         and "cuda_random_state" in checkpoint
     ):
-        torch.cuda.set_rng_state_all(checkpoint["cuda_random_state"])
+        torch.cuda.set_rng_state_all(
+            [state.cpu() for state in checkpoint["cuda_random_state"]]
+        )
 
     return {
         "epoch": checkpoint["epoch"],

@@ -1,5 +1,6 @@
 import time
 import torch
+from tqdm.auto import tqdm
 
 from src.utils.checkpoint import (
     save_checkpoint,
@@ -15,7 +16,13 @@ def train_one_epoch(model, train_loader, optimizer, criterion, device):
     running_loss = 0.0
     total_samples = 0
 
-    for batch in train_loader:
+    progress_bar = tqdm(
+        train_loader,
+        desc="Training",
+        leave=True
+    )
+
+    for batch in progress_bar:
 
         images = batch["image"].to(device)
 
@@ -41,6 +48,10 @@ def train_one_epoch(model, train_loader, optimizer, criterion, device):
 
         running_loss += total_loss.item() * batch_size
         total_samples += batch_size
+
+        progress_bar.set_postfix(
+            loss=f"{total_loss.item():.4f}"
+        )
 
     return running_loss / total_samples if total_samples > 0 else 0.0
 
@@ -176,6 +187,7 @@ def train_model(
         print("Latest checkpoint saved.")
 
 
+
 def validate(model, val_loader, criterion, device):
 
     model.eval()
@@ -192,7 +204,13 @@ def validate(model, val_loader, criterion, device):
 
     with torch.no_grad():
 
-        for batch in val_loader:
+        progress_bar = tqdm(
+            val_loader,
+            desc="Validation",
+            leave=True
+        )
+
+        for batch in progress_bar:
 
             images = batch["image"].to(device)
 
@@ -206,12 +224,16 @@ def validate(model, val_loader, criterion, device):
             batch_size = images.size(0)
             total_samples += batch_size
 
+            batch_losses = {}
+
             for task in criterion:
 
                 loss = criterion[task](
                     outputs[task],
                     labels[task]
                 )
+
+                batch_losses[task] = loss.item()
 
                 total_losses[task] += loss.item() * batch_size
 
@@ -220,6 +242,10 @@ def validate(model, val_loader, criterion, device):
                 correct[task] += (
                     predictions == labels[task]
                 ).sum().item()
+
+            progress_bar.set_postfix(
+                loss=f"{sum(batch_losses.values()):.4f}"
+            )
 
     if total_samples == 0:
         raise ValueError("Validation DataLoader is empty.")
@@ -234,3 +260,4 @@ def validate(model, val_loader, criterion, device):
         }
 
     return results
+
