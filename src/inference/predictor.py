@@ -19,8 +19,6 @@ class FashionPredictor:
             else FashionImagePreprocessor()
         )
 
-        # Convert label mappings:
-        # {"Shirts": 37} -> {37: "Shirts"}
         self.index_to_label = {
             task: {
                 index: label
@@ -31,16 +29,25 @@ class FashionPredictor:
 
     def predict(self, image_path):
 
-        # Step 1: Preprocess image
         image_tensor = self.preprocessor.preprocess(image_path)
+
+        return self._predict_tensor(image_tensor)
+
+    def predict_bytes(self, image_bytes):
+
+        image_tensor = self.preprocessor.preprocess_bytes(
+            image_bytes
+        )
+
+        return self._predict_tensor(image_tensor)
+
+    def _predict_tensor(self, image_tensor):
+
         image_tensor = image_tensor.to(self.device)
 
-        # Step 2: Model inference
         with torch.inference_mode():
-
             outputs = self.model(image_tensor)
 
-        # Step 3: Post-process predictions
         predictions = {}
 
         for task, logits in outputs.items():

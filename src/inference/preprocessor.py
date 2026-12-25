@@ -1,9 +1,25 @@
+from io import BytesIO
 from pathlib import Path
 
-from PIL import Image
-import torch
-
+from PIL import Image, UnidentifiedImageError
 from torchvision import transforms
+
+
+MAX_IMAGE_PIXELS = 20_000_000
+
+SUPPORTED_FORMATS = {"JPEG", "PNG", "WEBP"}
+
+
+class InvalidImageError(ValueError):
+    pass
+
+
+class UnsupportedImageFormatError(ValueError):
+    pass
+
+
+class ImageTooLargeError(ValueError):
+    pass
 
 
 class FashionImagePreprocessor:
@@ -21,6 +37,41 @@ class FashionImagePreprocessor:
             )
         ])
 
+    def preprocess_bytes(self, image_bytes):
+
+        try:
+            with Image.open(BytesIO(image_bytes)) as image:
+
+                if image.format not in SUPPORTED_FORMATS:
+                    raise UnsupportedImageFormatError(
+                        "Only JPEG, PNG and WEBP images are supported."
+                    )
+
+                width, height = image.size
+
+                if width <= 0 or height <= 0:
+                    raise InvalidImageError("Invalid image dimensions.")
+
+                if width * height > MAX_IMAGE_PIXELS:
+                    raise ImageTooLargeError(
+                        "Image dimensions exceed the 20-megapixel limit."
+                    )
+
+                image.load()
+                image = image.convert("RGB")
+
+                return self.transform(image).unsqueeze(0)
+
+        except (
+            UnidentifiedImageError,
+            OSError,
+            Image.DecompressionBombError
+        ) as error:
+
+            raise InvalidImageError(
+                "Uploaded file is not a valid or readable image."
+            ) from error
+
     def preprocess(self, image_path):
 
         image_path = Path(image_path)
@@ -30,11 +81,7 @@ class FashionImagePreprocessor:
                 f"Image not found: {image_path}"
             )
 
-        with Image.open(image_path) as image:
-            image = image.convert("RGB")
-            image_tensor = self.transform(image)
+        with open(image_path, "rb") as file:
+            image_bytes = file.read()
 
-        # Add batch dimension
-        image_tensor = image_tensor.unsqueeze(0)
-
-        return image_tensor
+        return self.preprocess_bytes(image_bytes)
