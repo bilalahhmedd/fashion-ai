@@ -21,12 +21,19 @@ conda/
 .git/
 .gitignore
 
-# Data
-data/raw/
-data/processed/
+# Data: exclude everything except label maps
+data/*
+!data/processed/
+data/processed/*
+!data/processed/label_maps.json
 
-# Experiments
-experiments/
+# Experiments: exclude everything except model checkpoint
+experiments/*
+!experiments/full_data_baseline/
+experiments/full_data_baseline/*
+!experiments/full_data_baseline/checkpoints/
+experiments/full_data_baseline/checkpoints/*
+!experiments/full_data_baseline/checkpoints/best_model.pth
 
 # Notebooks
 notebooks/
