@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+conda/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Development tools
+.vscode/
+.idea/
+
+# Git
+.git/
+.gitignore
+
+# Data
+data/raw/
+data/processed/
+
+# Experiments
+experiments/
+
+# Notebooks
+notebooks/
+
+# Temporary files
+*.log
+*.tmp
+
+# OS files
+.DS_Store
+Thumbs.db
